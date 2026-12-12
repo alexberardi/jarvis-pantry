@@ -74,22 +74,22 @@ LLM_MODELS: dict[str, ModelConfig] = {
         input_price=10.00,
         output_price=50.00,
     ),
-    "gpt-6.1-sol": ModelConfig(
-        id="gpt-6.1-sol",
-        display_name="GPT-6.1 Sol",
+    "gpt-6.2-sol": ModelConfig(
+        id="gpt-6.2-sol",
+        display_name="GPT-6.2 Sol",
         provider="openai",
-        api_model="gpt-6.1-sol",
+        api_model="gpt-6.2-sol",
         input_price=2.00,
         output_price=10.00,
         api_type="responses",
     ),
-    "gpt-6-astra": ModelConfig(
-        id="gpt-6-astra",
-        display_name="GPT-6 Astra",
+    "gpt-6.3-astra": ModelConfig(
+        id="gpt-6.3-astra",
+        display_name="GPT-6.3 Astra",
         provider="openai",
-        api_model="gpt-6-astra",
-        input_price=10.00,
-        output_price=50.00,
+        api_model="gpt-6.3-astra",
+        input_price=8.00,
+        output_price=40.00,
         api_type="responses",
     ),
     "codex": ModelConfig(
@@ -218,7 +218,7 @@ async def call_openai(
     system_prompt: str,
     messages: list[dict[str, str]],
     api_key: str,
-    model: str = "gpt-4o",
+    model: str = "gpt-6.2-sol",
     max_tokens: int = 8192,
 ) -> str:
     """Call OpenAI Chat Completions API."""
@@ -233,7 +233,8 @@ async def call_openai(
             },
             json={
                 "model": model,
-                "max_tokens": max_tokens,
+                # gpt-5/6 reasoning models refuse max_tokens; this cap counts their thinking too.
+                "max_completion_tokens": max_tokens,
                 "messages": openai_messages,
             },
             timeout=600.0,
