@@ -86,15 +86,18 @@ class TestRunSecurityReview:
             })}}]
         }
 
+        post = AsyncMock(return_value=mock_response)
         with patch("app.services.security_review.httpx.AsyncClient") as mock_client:
-            mock_client.return_value.__aenter__ = AsyncMock(return_value=MagicMock(
-                post=AsyncMock(return_value=mock_response)
-            ))
+            mock_client.return_value.__aenter__ = AsyncMock(return_value=MagicMock(post=post))
             mock_client.return_value.__aexit__ = AsyncMock(return_value=False)
 
             result = await run_security_review("1+1", "openai", "sk-test")
 
         assert result.danger_score == 1
+        body = post.call_args.kwargs["json"]
+        # A gpt-6 reasoning model: max_tokens is a 400, the cap is max_completion_tokens.
+        assert body["model"] == "gpt-6.2-sol"
+        assert "max_tokens" not in body and body["max_completion_tokens"] >= 4096
 
     @pytest.mark.asyncio
     async def test_invalid_provider(self):

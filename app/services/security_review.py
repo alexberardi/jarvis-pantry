@@ -147,10 +147,10 @@ Source code:
 """
 
 
-# Token pricing per million tokens (as of 2026-03)
+# Token pricing per million tokens (as of 2026-12)
 _PRICING: dict[str, dict[str, float]] = {
-    "claude": {"input": 3.00, "output": 15.00},   # Claude Sonnet 4
-    "openai": {"input": 2.50, "output": 10.00},    # GPT-4o
+    "claude": {"input": 2.00, "output": 10.00},   # Claude Sonnet 5.5
+    "openai": {"input": 2.00, "output": 10.00},   # GPT-6.2 Sol
 }
 
 # Approximate prompt overhead in tokens (interface reference + evaluation dimensions)
@@ -271,11 +271,12 @@ async def _call_openai(prompt: str, api_key: str) -> SecurityReviewResult:
                 "Content-Type": "application/json",
             },
             json={
-                "model": "gpt-4o",
-                "max_tokens": 1024,
+                "model": "gpt-6.2-sol",
+                # A reasoning model: max_tokens is refused, and this cap counts its thinking too.
+                "max_completion_tokens": 8192,
                 "messages": [{"role": "user", "content": prompt}],
             },
-            timeout=60.0,
+            timeout=180.0,
         )
 
     if resp.status_code != 200:
