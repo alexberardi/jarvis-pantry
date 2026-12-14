@@ -4,7 +4,7 @@
 FROM python:3.11-slim
 
 ARG SDK_REPO=https://github.com/alexberardi/jarvis-command-sdk
-ARG SDK_REF=b268183
+ARG SDK_REF=df346b2
 
 WORKDIR /app
 
