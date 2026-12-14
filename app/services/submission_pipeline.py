@@ -147,6 +147,8 @@ async def process_submission(
         # Command version — validation passed; pin the SDK floor before the
         # manifest is written so manifest_json carries it.
         ensure_min_sdk_version(manifest)
+        # No container test here, so no checked board tiles: never list the author's own.
+        manifest.pop("board_tiles", None)
         cmd_version = CommandVersion(
             command_id=command.id,
             version=version,
