@@ -31,6 +31,9 @@ sys.path.insert(0, _REPO_DIR)
 sys.path.insert(0, _COMMAND_DIR)
 sys.path.insert(0, _TEST_DIR)
 
+# Board tiles that passed the SDK's check, for the listing (PACKAGE-TILES.md P8).
+_BOARD_TILES: list[dict] = []
+
 
 def _find_class_in_module(module, base_class):
     """Find a subclass of base_class in the given module."""
@@ -165,6 +168,17 @@ def _run_command_tests(record, comp_path: str = "command") -> None:
         record("required_secrets_type", True)
     except Exception as e:
         record("required_secrets_type", False, str(e))
+
+    # board tiles (PACKAGE-TILES.md P8): the SDK's load-time check, so a broken declaration
+    # fails review rather than someone's board. An SDK before 0.25.0 has no tiles to check.
+    if hasattr(instance, "get_board_tiles"):
+        try:
+            for t in instance.get_board_tiles().values():
+                _BOARD_TILES.append({"command": instance.command_name, "id": t.id, "title": t.title,
+                                     "shape": t.shape, "scope": t.scope})
+            record("board_tiles", True)
+        except Exception as e:
+            record("board_tiles", False, str(e))
 
     # keywords
     try:
@@ -584,6 +598,7 @@ def run_tests() -> dict:
             else:
                 record(f"{comp_name}/unknown_type", False, f"Unknown component type: {comp_type}")
 
+    results["board_tiles"] = _BOARD_TILES
     # Summary
     results["summary"] = (
         f"{'PASS' if results['failed'] == 0 else 'FAIL'} "

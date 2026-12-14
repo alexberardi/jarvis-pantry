@@ -120,6 +120,8 @@ def add_from_repo(
         db.add(row)
     row.git_tag = body.ref or f"v{version}"
     row.git_commit_sha = commit_sha
+    # Unreviewed, so no checked board tiles: never list the author's own.
+    manifest.pop("board_tiles", None)
     row.manifest_json = manifest
     row.min_jarvis_version = manifest.get("min_jarvis_version", "0.9.0")
     db.commit()

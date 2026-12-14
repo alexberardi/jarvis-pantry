@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..models import Author, Command, CommandVersion, SecurityReport, Submission
+from .board_tiles import board_tiles_from_output
 from .container_test import ContainerTestResult
 from .security_review import SecurityReviewResult
 
@@ -180,6 +181,10 @@ def finalize_submission(
     # Publish path — validation passed; pin the SDK floor before any rows
     # are written so manifest_json carries it.
     ensure_min_sdk_version(manifest)
+    # The listing's board tiles are only what the harness checked, never the author's word.
+    manifest.pop("board_tiles", None)
+    if tiles := board_tiles_from_output(container_result.raw_output):
+        manifest["board_tiles"] = tiles
 
     command_name = manifest["name"]
     version = manifest.get("version", "0.1.0")

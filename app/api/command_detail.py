@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import Command, CommandVersion, Review, SecurityReport
 from ..services import upstream
+from ..services.board_tiles import clean_board_tiles
 
 router = APIRouter()
 
@@ -81,6 +82,8 @@ def get_command(command_name: str, db: Session = Depends(get_db)):
         "package_type": cmd.package_type or "command",
         "components": cmd.components or [],
         "apt_packages": apt_packages,
+        "board_tiles": clean_board_tiles(latest_version.manifest_json.get("board_tiles"))
+        if latest_version and isinstance(latest_version.manifest_json, dict) else [],
         "targets": targets,
         "created_at": cmd.created_at.isoformat() if cmd.created_at else None,
         "updated_at": cmd.updated_at.isoformat() if cmd.updated_at else None,
