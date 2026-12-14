@@ -34,7 +34,7 @@ class TestClean:
 
 
 COMMAND = """\
-from jarvis_command_sdk import IJarvisCommand, BoardTile, ValueTile, CommandResponse
+from jarvis_command_sdk import IJarvisCommand, BoardTile, ValueTile, ListTile, CommandResponse
 
 class Weather(IJarvisCommand):
     command_name = "get_weather"
@@ -120,3 +120,57 @@ class TestDetail:
 
     def test_none_is_an_empty_list(self, client, seed_data):
         assert client.get("/v1/commands/get_stock_price").json()["board_tiles"] == []
+
+
+class TestPreview:
+    VALUE = {"shape": "value", "value": "72°", "label": "Sunny", "icon": "weather-sunny", "detail": "H 78 · L 61",
+             "buttons": []}
+
+    def test_a_value_preview_is_kept(self):
+        assert clean_board_tiles([{**TILE, "preview": self.VALUE}]) == [{**TILE, "preview": self.VALUE}]
+
+    def test_unknown_fields_and_button_callbacks_are_dropped(self):
+        raw = {**self.VALUE, "html": "<b>", "buttons": [{"label": "Add", "callback": "x", "data": {"a": 1}}] * 3}
+        assert clean_board_tiles([{**TILE, "preview": raw}])[0]["preview"]["buttons"] == [{"label": "Add"}] * 2
+        assert "html" not in clean_board_tiles([{**TILE, "preview": raw}])[0]["preview"]
+
+    def test_a_bad_preview_is_dropped_but_the_tile_stays(self):
+        for bad in [{**self.VALUE, "shape": "list"}, {**self.VALUE, "value": ""}, {**self.VALUE, "value": "x" * 21}, "72°"]:
+            assert clean_board_tiles([{**TILE, "preview": bad}]) == [TILE]
+        assert "icon" not in clean_board_tiles([{**TILE, "preview": {**self.VALUE, "icon": "../x"}}])[0]["preview"]
+
+    def test_a_list_preview_is_bounded(self):
+        rows = [{"title": f"Item {i}", "subtitle": "s", "icon": "cart", "x": 1} for i in range(8)]
+        p = clean_board_tiles([{**TILE, "shape": "list", "preview": {"shape": "list", "rows": rows, "more": -3}}])[0]["preview"]
+        assert len(p["rows"]) == 5 and p["rows"][0] == {"title": "Item 0", "icon": "cart", "subtitle": "s"}
+        assert p["more"] == 0
+
+    def test_a_status_preview_keeps_a_valid_progress(self):
+        raw = {"shape": "status", "title": "Dryer", "status": "Drying", "progress": 0.4, "ends_at": "2026-01-01T00:00:00Z"}
+        p = clean_board_tiles([{**TILE, "shape": "status", "preview": raw}])[0]["preview"]
+        assert p == {"shape": "status", "title": "Dryer", "status": "Drying", "progress": 0.4, "buttons": []}
+        raw["progress"] = 3
+        assert "progress" not in clean_board_tiles([{**TILE, "shape": "status", "preview": raw}])[0]["preview"]
+
+    def test_the_harness_lists_the_preview(self, tmp_path, monkeypatch):
+        pytest.importorskip("jarvis_command_sdk.board_tiles")
+        if not hasattr(BoardTileSDK, "__dataclass_fields__") or "preview" not in BoardTileSDK.__dataclass_fields__:
+            pytest.skip("SDK before 0.26.0")
+        results, tiles = _harness(tmp_path, monkeypatch,
+                                  '[BoardTile(id="now", title="Weather", shape="value", preview=ValueTile(value="72°", label="Sunny"))]')
+        assert results["board_tiles"] == (True, None)
+        assert tiles[0]["preview"] == {"shape": "value", "value": "72°", "label": "Sunny", "buttons": []}
+
+    def test_a_preview_of_the_wrong_shape_fails_review(self, tmp_path, monkeypatch):
+        pytest.importorskip("jarvis_command_sdk.board_tiles")
+        if "preview" not in getattr(BoardTileSDK, "__dataclass_fields__", {}):
+            pytest.skip("SDK before 0.26.0")
+        results, _ = _harness(tmp_path, monkeypatch,
+                              '[BoardTile(id="now", title="Weather", shape="value", preview=ListTile(rows=[]))]')
+        assert results["board_tiles"][0] is False
+
+
+try:
+    from jarvis_command_sdk import BoardTile as BoardTileSDK
+except ImportError:  # pragma: no cover
+    BoardTileSDK = None

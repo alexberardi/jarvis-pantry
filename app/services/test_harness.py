@@ -174,8 +174,12 @@ def _run_command_tests(record, comp_path: str = "command") -> None:
     if hasattr(instance, "get_board_tiles"):
         try:
             for t in instance.get_board_tiles().values():
-                _BOARD_TILES.append({"command": instance.command_name, "id": t.id, "title": t.title,
-                                     "shape": t.shape, "scope": t.scope})
+                entry = {"command": instance.command_name, "id": t.id, "title": t.title,
+                         "shape": t.shape, "scope": t.scope}
+                # SDK 0.26.0: the listing's sample (checked in get_board_tiles above)
+                if hasattr(instance, "get_tile_preview") and (preview := instance.get_tile_preview(t)):
+                    entry["preview"] = preview
+                _BOARD_TILES.append(entry)
             record("board_tiles", True)
         except Exception as e:
             record("board_tiles", False, str(e))
