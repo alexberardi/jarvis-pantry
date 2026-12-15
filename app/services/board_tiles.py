@@ -11,10 +11,12 @@ from known fields (``clean_preview``), never anything else.
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
-_SHAPES = {"value", "list", "status"}
+_SHAPES = {"value", "list", "status", "chart"}
+_CHART_KINDS = {"line", "bar"}  # jarvis-server docs/CHART-TILES.md C5; SDK 0.30.0 ChartTile
 _SCOPES = {"household", "personal"}
 _MAX_TILES = 20
 _MAX_LEN = 80
@@ -27,6 +29,37 @@ def _text(v: Any, limit: int) -> str | None:
 
 def _icon(v: Any) -> dict[str, str]:
     return {"icon": v} if isinstance(v, str) and _ICON.match(v) else {}
+
+
+def _point(p: Any) -> list[Any] | None:
+    """One chart point, ``[epoch ms, number or None]``; None when it isn't one."""
+    if not isinstance(p, list) or len(p) != 2:
+        return None
+    t, v = p
+    if isinstance(t, bool) or not isinstance(t, int) or not 0 <= t < 10**14:
+        return None
+    if v is None:
+        return [t, None]
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+        return None
+    return [t, float(v)]
+
+
+def _chart(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """A chart preview's kind, unit and 1-4 series of at most 500 points, rebuilt."""
+    kind, unit = raw.get("kind"), raw.get("unit")
+    if kind not in _CHART_KINDS or not isinstance(unit, str) or len(unit) > 12:
+        return None
+    series = []
+    for s in raw.get("series") if isinstance(raw.get("series"), list) else []:
+        if not isinstance(s, dict) or not (label := _text(s.get("label"), _MAX_LEN)):
+            continue
+        pts = s.get("points") if isinstance(s.get("points"), list) else []
+        clean = [q for p in pts[:500] if (q := _point(p))]
+        series.append({"label": label, "points": clean})
+    if not series:
+        return None
+    return {"kind": kind, "unit": unit.strip(), "series": series[:4]}
 
 
 def clean_preview(raw: Any, shape: str) -> dict[str, Any] | None:
@@ -56,6 +89,11 @@ def clean_preview(raw: Any, shape: str) -> dict[str, Any] | None:
         out["more"] = more if isinstance(more, int) and not isinstance(more, bool) and 0 <= more <= 9999 else 0
         if empty := _text(raw.get("empty"), _MAX_LEN):
             out["empty"] = empty
+    elif shape == "chart":
+        chart = _chart(raw)
+        if chart is None:
+            return None
+        out |= chart
     else:
         title, status = _text(raw.get("title"), _MAX_LEN), _text(raw.get("status"), _MAX_LEN)
         if not title or not status:
