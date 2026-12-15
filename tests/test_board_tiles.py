@@ -81,7 +81,7 @@ class TestHarness:
         assert tiles == []
 
     def test_a_bad_shape_fails_review(self, tmp_path, monkeypatch):
-        results, _ = _harness(tmp_path, monkeypatch, '[BoardTile(id="now", title="Weather", shape="chart")]')
+        results, _ = _harness(tmp_path, monkeypatch, '[BoardTile(id="now", title="Weather", shape="gauge")]')
         assert results["board_tiles"][0] is False
 
     def test_no_tiles_passes(self, tmp_path, monkeypatch):
@@ -151,6 +151,38 @@ class TestPreview:
         assert p == {"shape": "status", "title": "Dryer", "status": "Drying", "progress": 0.4, "buttons": []}
         raw["progress"] = 3
         assert "progress" not in clean_board_tiles([{**TILE, "shape": "status", "preview": raw}])[0]["preview"]
+
+    def test_a_chart_preview_is_rebuilt_and_bounded(self):
+        t0 = 1797357600000
+        raw = {"shape": "chart", "kind": "line", "unit": "°F", "html": "<b>", "series": [
+            {"label": "Temperature", "points": [[t0, 41], [t0 + 1, None], [t0 + 2, "72"], [True, 1], [t0 + 3, float("nan")], [t0]], "x": 1},
+            {"label": "", "points": []},
+        ] + [{"label": f"S{i}", "points": [[t0, i]] * 600} for i in range(5)]}
+        p = clean_board_tiles([{**TILE, "shape": "chart", "preview": raw}])[0]["preview"]
+        assert p["kind"] == "line" and p["unit"] == "°F" and "html" not in p
+        assert p["series"][0] == {"label": "Temperature", "points": [[t0, 41.0], [t0 + 1, None]]}
+        assert len(p["series"]) == 4 and len(p["series"][1]["points"]) == 500
+
+    def test_a_bad_chart_preview_is_dropped_but_the_tile_stays(self):
+        chart = {**TILE, "shape": "chart"}
+        for bad in [{"shape": "chart", "kind": "pie", "unit": "", "series": [{"label": "a", "points": []}]},
+                    {"shape": "chart", "kind": "line", "unit": "x" * 13, "series": [{"label": "a", "points": []}]},
+                    {"shape": "chart", "kind": "line", "unit": "%", "series": []}]:
+            assert clean_board_tiles([{**chart, "preview": bad}]) == [chart]
+
+    def test_the_harness_lists_a_chart_preview(self, tmp_path, monkeypatch):
+        sdk = pytest.importorskip("jarvis_command_sdk")
+        if not hasattr(sdk, "ChartTile"):
+            pytest.skip("SDK before 0.30.0")
+        # COMMAND imports only what every SDK has, so the chart classes come in by module.
+        preview = ("__import__('jarvis_command_sdk').ChartTile(kind='line', unit='°F', series=["
+                   "__import__('jarvis_command_sdk').ChartSeries('Temperature', [(__import__('datetime')"
+                   ".datetime(2026, 12, 15, tzinfo=__import__('datetime').timezone.utc), 41.5)])])")
+        results, tiles = _harness(tmp_path, monkeypatch,
+                                  f'[BoardTile(id="now", title="Weather", shape="chart", preview={preview})]')
+        assert results["board_tiles"] == (True, None)
+        assert tiles[0]["preview"] == {"shape": "chart", "kind": "line", "unit": "°F", "buttons": [],
+                                       "series": [{"label": "Temperature", "points": [[1797292800000, 41.5]]}]}
 
     def test_the_harness_lists_the_preview(self, tmp_path, monkeypatch):
         pytest.importorskip("jarvis_command_sdk.board_tiles")
