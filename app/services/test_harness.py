@@ -105,21 +105,28 @@ def _load_manifest() -> dict | None:
     return None
 
 
+def _import_component(comp_path: str):
+    """Import a component's file. Every command is a command.py (every agent an agent.py), so
+    drop the last one's cached module and put this one's folder first: otherwise a package's
+    second command is its first one, tested again."""
+    import importlib
+    comp_file = Path(comp_path)
+    if comp_file.parent != Path("."):
+        parent = str(Path(_REPO_DIR) / comp_file.parent)
+        if parent in sys.path:
+            sys.path.remove(parent)
+        sys.path.insert(0, parent)
+    sys.modules.pop(comp_file.stem, None)
+    return importlib.import_module(comp_file.stem)
+
+
 def _run_command_tests(record, comp_path: str = "command") -> None:
     """Run tests for a command component."""
-    import importlib
     from jarvis_command_sdk import IJarvisCommand
 
     # Ensure the component's parent dir is on path
-    comp_file = Path(comp_path)
-    if comp_file.parent != Path("."):
-        parent = Path(_REPO_DIR) / comp_file.parent
-        if str(parent) not in sys.path:
-            sys.path.insert(0, str(parent))
-
-    mod_name = comp_file.stem
     try:
-        mod = importlib.import_module(mod_name)
+        mod = _import_component(comp_path)
     except Exception as e:
         record("import", False, f"Import failed: {e}")
         return
@@ -245,17 +252,9 @@ def _run_command_tests(record, comp_path: str = "command") -> None:
 
 def _run_agent_tests(record, comp_path: str = "agent.py") -> None:
     """Run tests for an agent component."""
-    import importlib
 
-    comp_file = Path(comp_path)
-    if comp_file.parent != Path("."):
-        parent = Path(_REPO_DIR) / comp_file.parent
-        if str(parent) not in sys.path:
-            sys.path.insert(0, str(parent))
-
-    mod_name = comp_file.stem
     try:
-        mod = importlib.import_module(mod_name)
+        mod = _import_component(comp_path)
     except Exception as e:
         record("import", False, f"Import failed: {e}")
         return
@@ -319,17 +318,10 @@ def _run_agent_tests(record, comp_path: str = "agent.py") -> None:
 def _run_daemon_tests(record, comp_path: str = "daemon.py") -> None:
     """Run tests for a daemon component. run() is never awaited: a daemon's runs until the
     node cancels it, so the harness only checks that it is a coroutine function."""
-    import importlib
     import inspect
 
-    comp_file = Path(comp_path)
-    if comp_file.parent != Path("."):
-        parent = Path(_REPO_DIR) / comp_file.parent
-        if str(parent) not in sys.path:
-            sys.path.insert(0, str(parent))
-
     try:
-        mod = importlib.import_module(comp_file.stem)
+        mod = _import_component(comp_path)
     except Exception as e:
         record("import", False, f"Import failed: {e}")
         return
@@ -374,17 +366,9 @@ def _run_daemon_tests(record, comp_path: str = "daemon.py") -> None:
 
 def _run_protocol_tests(record, comp_path: str = "protocol.py") -> None:
     """Run tests for a device_protocol component."""
-    import importlib
 
-    comp_file = Path(comp_path)
-    if comp_file.parent != Path("."):
-        parent = Path(_REPO_DIR) / comp_file.parent
-        if str(parent) not in sys.path:
-            sys.path.insert(0, str(parent))
-
-    mod_name = comp_file.stem
     try:
-        mod = importlib.import_module(mod_name)
+        mod = _import_component(comp_path)
     except Exception as e:
         record("import", False, f"Import failed: {e}")
         return
@@ -423,17 +407,9 @@ def _run_protocol_tests(record, comp_path: str = "protocol.py") -> None:
 
 def _run_device_manager_tests(record, comp_path: str = "manager.py") -> None:
     """Run tests for a device_manager component."""
-    import importlib
 
-    comp_file = Path(comp_path)
-    if comp_file.parent != Path("."):
-        parent = Path(_REPO_DIR) / comp_file.parent
-        if str(parent) not in sys.path:
-            sys.path.insert(0, str(parent))
-
-    mod_name = comp_file.stem
     try:
-        mod = importlib.import_module(mod_name)
+        mod = _import_component(comp_path)
     except Exception as e:
         record("import", False, f"Import failed: {e}")
         return
