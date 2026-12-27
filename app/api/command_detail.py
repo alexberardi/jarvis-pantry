@@ -81,6 +81,7 @@ def get_command(command_name: str, db: Session = Depends(get_db)):
         "icon_url": cmd.icon_url,
         "package_type": cmd.package_type or "command",
         "components": cmd.components or [],
+        "sign_ins": cmd.sign_ins or [],
         "apt_packages": apt_packages,
         "board_tiles": clean_board_tiles(latest_version.manifest_json.get("board_tiles"))
         if latest_version and isinstance(latest_version.manifest_json, dict) else [],

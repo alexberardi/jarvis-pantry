@@ -25,6 +25,7 @@ from .github_service import (
     RepoValidationError,
 )
 from .security_review import format_bundle_source, run_security_review, SecurityReviewResult
+from .sign_ins import clean_sign_ins
 
 
 async def process_submission(
@@ -112,6 +113,7 @@ async def process_submission(
             command.danger_rating = review.danger_score
             command.package_type = package_type
             command.components = components if components else None
+            command.sign_ins = clean_sign_ins(manifest.get("sign_ins")) or None
         else:
             command = Command(
                 command_name=command_name,
@@ -126,6 +128,7 @@ async def process_submission(
                 danger_rating=review.danger_score,
                 package_type=package_type,
                 components=components if components else None,
+                sign_ins=clean_sign_ins(manifest.get("sign_ins")) or None,
             )
             db.add(command)
             db.flush()

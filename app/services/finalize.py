@@ -22,6 +22,7 @@ from ..models import Author, Command, CommandVersion, SecurityReport, Submission
 from .board_tiles import board_tiles_from_output
 from .container_test import ContainerTestResult
 from .security_review import SecurityReviewResult
+from .sign_ins import clean_sign_ins
 
 logger = logging.getLogger(__name__)
 
@@ -221,6 +222,7 @@ def finalize_submission(
         command.latest_version = version
         command.package_type = package_type
         command.components = components if components else None
+        command.sign_ins = clean_sign_ins(manifest.get("sign_ins")) or None
         if danger_rating is not None:
             command.danger_rating = danger_rating
     else:
@@ -247,6 +249,7 @@ def finalize_submission(
             danger_rating=danger_rating,
             package_type=package_type,
             components=components if components else None,
+            sign_ins=clean_sign_ins(manifest.get("sign_ins")) or None,
         )
         db.add(command)
         db.flush()
