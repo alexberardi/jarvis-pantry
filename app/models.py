@@ -121,6 +121,7 @@ class Command(Base):
     danger_rating = Column(Integer)  # 1-5
     package_type = Column(String(20), default="command")  # "command" or "bundle"
     components = Column(JSON, nullable=True)  # list of {type, name, path, description}
+    sign_ins = Column(JSON, nullable=True)  # list of {provider, setting?: {key, value}}
     verified = Column(Boolean, default=False)
     published = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), default=_utcnow)

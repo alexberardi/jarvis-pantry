@@ -128,3 +128,25 @@ class TestCallbackColumnRename:
         assert "drop_column" not in downgrade_src
         assert "add_column" not in upgrade_src
         assert "add_column" not in downgrade_src
+
+
+def test_sign_ins_migration_adds_a_nullable_column_existing_rows_empty(tmp_path):
+    eng = create_engine(f"sqlite:///{tmp_path / 'sign_ins.db'}")
+    md = MetaData()
+    Table("commands", md, Column("id", Integer, primary_key=True))
+    md.create_all(eng)
+    with eng.begin() as conn:
+        conn.execute(text("INSERT INTO commands (id) VALUES (1)"))
+    path = RENAME_MIGRATION_PATH.parent / "l9b3c5d7e9f1_add_command_sign_ins.py"
+    spec = importlib.util.spec_from_file_location("sign_ins_migration", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with eng.begin() as conn, Operations.context(MigrationContext.configure(conn)):
+        module.upgrade()
+    assert "sign_ins" in _columns(eng, "commands")
+    with eng.connect() as conn:
+        assert conn.execute(text("SELECT sign_ins FROM commands")).scalar() is None
+    with eng.begin() as conn, Operations.context(MigrationContext.configure(conn)):
+        module.downgrade()
+    assert "sign_ins" not in _columns(eng, "commands")
+    eng.dispose()

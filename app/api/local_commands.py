@@ -19,6 +19,7 @@ from ..db import get_db
 from .admin_key import require_admin_key
 from ..models import Author, Command, CommandVersion
 from ..services.github_service import RepoValidationError, clone_repo, validate_structure
+from ..services.sign_ins import clean_sign_ins
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -109,6 +110,7 @@ def add_from_repo(
     command.license = manifest.get("license", "MIT")
     command.package_type = package_type
     command.components = components or None
+    command.sign_ins = clean_sign_ins(manifest.get("sign_ins")) or None
     command.published = True
     db.flush()
 

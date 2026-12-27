@@ -140,12 +140,18 @@ def get_download(command_name: str, version: str | None) -> tuple[int, Any]:
 
 def filter_summaries(
     items: list[dict[str, Any]], q: str | None, category: str | None, package_type: str | None,
+    provider: str | None = None,
 ) -> list[dict[str, Any]]:
     out = items
     if package_type:
         out = [i for i in out if (i.get("package_type") or "command") == package_type]
     if category:
         out = [i for i in out if category in (i.get("categories") or [])]
+    if provider:
+        out = [
+            i for i in out
+            if any(isinstance(s, dict) and s.get("provider") == provider for s in (i.get("sign_ins") or []))
+        ]
     if q:
         needle = q.lower()
         out = [
